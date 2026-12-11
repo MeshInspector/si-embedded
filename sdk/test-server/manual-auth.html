@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SI Viewer — Manual Auth</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f5f5f5;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+        header {
+            background: #2c3e50;
+            color: white;
+            padding: 16px 20px;
+        }
+        header h1 { font-size: 18px; }
+        header p { font-size: 12px; opacity: 0.7; margin-top: 4px; }
+        .content {
+            flex: 1;
+            display: flex;
+            gap: 16px;
+            padding: 16px;
+            min-height: 0;
+        }
+        .panel {
+            width: 360px;
+            flex-shrink: 0;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field label { font-size: 12px; font-weight: 600; color: #2c3e50; }
+        .field input, .field textarea, .field select {
+            font-family: "Courier New", monospace;
+            font-size: 12px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            width: 100%;
+        }
+        .field textarea { resize: vertical; min-height: 56px; }
+        button {
+            padding: 10px 16px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #fff;
+            background: #1c9c01;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+        }
+        button:hover { background: #168000; }
+        button:disabled { opacity: 0.6; cursor: default; }
+        button.secondary { background: #34495e; }
+        button.secondary:hover { background: #2c3e50; }
+        details { font-size: 12px; }
+        details summary { cursor: pointer; font-weight: 600; color: #2c3e50; margin-bottom: 8px; }
+        details .field { margin-bottom: 8px; }
+        .viewer-wrapper {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            gap: 12px;
+        }
+        #viewer-container {
+            flex: 1;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #666;
+        }
+        #viewer-container iframe { width: 100%; height: 100%; border: none; }
+        .log {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 10px 15px;
+            font-family: "Courier New", monospace;
+            font-size: 12px;
+            border-radius: 8px;
+            height: 160px;
+            overflow-y: auto;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>SI Viewer — Manual Auth</h1>
+    <p>Standalone page (no widget, no accountKey). Sign in with login/password — tokens are fetched from Cognito in the browser and pushed into the iframe via <code>embedded-viewer:authentication</code>.</p>
+</header>
+
+<div class="content">
+    <div class="panel">
+        <div class="field">
+            <label for="env">Environment</label>
+            <select id="env">
+                <option value="dev">dev</option>
+                <option value="qa">qa</option>
+                <option value="prod">prod</option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="viewerUrl">Viewer URL (override)</label>
+            <input id="viewerUrl" type="text" placeholder="leave empty to use the selected environment" />
+        </div>
+        <div class="field">
+            <label for="caseCode">caseCode</label>
+            <input id="caseCode" type="text" value="1234567890" />
+        </div>
+        <div class="field">
+            <label for="revisionUid">revisionUid (optional)</label>
+            <input id="revisionUid" type="text" placeholder="" />
+        </div>
+        <div class="field">
+            <label for="allowedRevisionUids">allowedRevisionUids (comma-separated, optional)</label>
+            <input id="allowedRevisionUids" type="text" placeholder="" />
+        </div>
+
+        <hr style="border: none; border-top: 1px solid #eee;" />
+
+        <div class="field">
+            <label for="login">login (email)</label>
+            <input id="login" type="text" autocomplete="username" />
+        </div>
+        <div class="field">
+            <label for="password">password</label>
+            <input id="password" type="password" autocomplete="current-password" />
+        </div>
+
+        <button id="signin-btn">Sign in &amp; Load viewer</button>
+        <button id="send-btn" class="secondary">Send authentication event</button>
+
+        <details>
+            <summary>Advanced (clientId &amp; tokens)</summary>
+            <div class="field">
+                <label for="clientId">clientId (Cognito — auto-filled from environment)</label>
+                <input id="clientId" type="text" />
+            </div>
+            <div class="field">
+                <label for="accessToken">accessToken</label>
+                <textarea id="accessToken"></textarea>
+            </div>
+            <div class="field">
+                <label for="idToken">idToken</label>
+                <textarea id="idToken"></textarea>
+            </div>
+            <div class="field">
+                <label for="refreshToken">refreshToken</label>
+                <textarea id="refreshToken"></textarea>
+            </div>
+            <button id="load-btn" class="secondary">Load viewer (use tokens above)</button>
+        </details>
+    </div>
+
+    <div class="viewer-wrapper">
+        <div id="viewer-container">
+            <p>Enter login/password and press "Sign in &amp; Load viewer".</p>
+        </div>
+        <details class="log-wrapper">
+            <summary>Console</summary>
+            <div class="log" id="log"></div>
+        </details>
+    </div>
+</div>
+
+<script>
+  // Mirrors the SDK constants (src/constants.ts)
+  const SI_IFRAME_EVENT_PREFIX = "embedded-viewer:";
+  const SI_JS_LIB_EVENT_PREFIX = "si-viewer:";
+
+  // Cognito user pools live in us-east-1 (see get-tokens.sh)
+  const REGION = "us-east-1";
+
+  // Per-environment config: viewer URL + Cognito user-pool web client id
+  const ENV_CONFIG = {
+    dev:  { viewerUrl: "https://embedded-viewer.dev.example.com/", clientId: "YOUR_DEV_CLIENT_ID" },
+    qa:   { viewerUrl: "https://embedded-viewer.qa.example.com/",  clientId: "YOUR_QA_CLIENT_ID" },
+    prod: { viewerUrl: "https://embedded-viewer.smileinspector.io/",     clientId: "YOUR_PROD_CLIENT_ID" },
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const logEl = $("log");
+  function log(msg) {
+    const time = new Date().toLocaleTimeString();
+    logEl.textContent += `[${time}] ${msg}\n`;
+    logEl.scrollTop = logEl.scrollHeight;
+    console.log(msg);
+  }
+
+  // Prefill from query params for convenience
+  const params = new URLSearchParams(window.location.search);
+  for (const key of ["env", "viewerUrl", "caseCode", "revisionUid", "allowedRevisionUids", "login", "password", "accessToken", "refreshToken", "idToken", "clientId"]) {
+    const v = params.get(key);
+    if (v !== null && $(key)) $(key).value = v;
+  }
+
+  // Auto-fill clientId from the selected environment (unless overridden via query param)
+  function applyEnvClientId() {
+    const cfg = ENV_CONFIG[$("env").value];
+    if (cfg) $("clientId").value = cfg.clientId;
+  }
+  $("env").addEventListener("change", applyEnvClientId);
+  if (params.get("clientId") === null) applyEnvClientId();
+
+  let iframe = null;
+
+  // Authenticate against Cognito directly from the browser (same call as get-tokens.sh / idp-config-lambda loginUser)
+  async function cognitoLogin(clientId, username, password) {
+    const response = await fetch(`https://cognito-idp.${REGION}.amazonaws.com/`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-amz-json-1.1",
+        "X-Amz-Target": "AWSCognitoIdentityProviderService.InitiateAuth",
+      },
+      body: JSON.stringify({
+        AuthFlow: "USER_PASSWORD_AUTH",
+        ClientId: clientId,
+        AuthParameters: { USERNAME: username, PASSWORD: password },
+      }),
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || `Cognito auth failed (${response.status})`);
+    }
+    if (!data.AuthenticationResult) {
+      // e.g. NEW_PASSWORD_REQUIRED or MFA challenges are not handled here
+      throw new Error(`Unexpected Cognito response: ${data.ChallengeName || "no AuthenticationResult"}`);
+    }
+    const r = data.AuthenticationResult;
+    return { accessToken: r.AccessToken, idToken: r.IdToken, refreshToken: r.RefreshToken };
+  }
+
+  function getTokens() {
+    return {
+      accessToken: $("accessToken").value.trim(),
+      refreshToken: $("refreshToken").value.trim(),
+      idToken: $("idToken").value.trim() || undefined,
+      clientId: $("clientId").value.trim() || undefined,
+    };
+  }
+
+  // Builds the viewer URL the same way the SDK does (src/index.ts init())
+  function buildViewerUrl() {
+    const base = $("viewerUrl").value.trim() || ENV_CONFIG[$("env").value]?.viewerUrl;
+    if (!base) throw new Error("Viewer URL is required");
+    const url = new URL(base);
+    url.searchParams.set("caseCode", $("caseCode").value.trim());
+    const revisionUid = $("revisionUid").value.trim();
+    if (revisionUid) url.searchParams.set("revisionUid", revisionUid);
+    const allowed = $("allowedRevisionUids").value.trim();
+    if (allowed) url.searchParams.set("allowedRevisionUids", allowed);
+    return url.toString();
+  }
+
+  function loadViewer() {
+    const url = buildViewerUrl();
+    iframe = document.createElement("iframe");
+    iframe.src = url;
+    iframe.setAttribute("allow", "cross-origin-isolated");
+    $("viewer-container").replaceChildren(iframe);
+    log(`Iframe loaded: ${url}`);
+    log("Waiting for embedded-viewer:initialized…");
+  }
+
+  // Equivalent of SDK's sendTokenToIframe() — posts embedded-viewer:authentication into the iframe
+  function sendAuthentication() {
+    if (!iframe || !iframe.contentWindow) {
+      log("Iframe not ready — sign in or press 'Load viewer' first.");
+      return;
+    }
+    const tokens = getTokens();
+    if (!tokens.accessToken) {
+      log("No accessToken — sign in first.");
+      return;
+    }
+    const message = {
+      type: `${SI_IFRAME_EVENT_PREFIX}authentication`,
+      payload: {
+        accessToken: tokens.accessToken,
+        refreshToken: tokens.refreshToken,
+        idToken: tokens.idToken,
+        clientId: tokens.clientId,
+      },
+    };
+    // TODO: use a specific origin instead of '*' in production
+    iframe.contentWindow.postMessage(message, "*");
+    log(`Sent ${message.type}`);
+  }
+
+  // Listen for messages coming back from the iframe (same shape the SDK handles)
+  window.addEventListener("message", (event) => {
+    if (!iframe || event.source !== iframe.contentWindow) return;
+    const { type, payload } = event.data || {};
+    if (typeof type !== "string") return;
+
+    log(`Received ${type}${payload ? `: ${JSON.stringify(payload)}` : ""}`);
+
+    if (type === `${SI_IFRAME_EVENT_PREFIX}initialized`) {
+      // Iframe ready → push tokens automatically, just like the SDK does
+      sendAuthentication();
+    }
+  });
+
+  $("signin-btn").addEventListener("click", async () => {
+    const btn = $("signin-btn");
+    const clientId = $("clientId").value.trim();
+    const username = $("login").value.trim();
+    const password = $("password").value;
+
+    if (!clientId) { log("clientId is empty (select an environment)."); return; }
+    if (!username || !password) { log("Enter login and password."); return; }
+
+    btn.disabled = true;
+    try {
+      log("Authenticating against Cognito…");
+      const tokens = await cognitoLogin(clientId, username, password);
+      $("accessToken").value = tokens.accessToken ?? "";
+      $("idToken").value = tokens.idToken ?? "";
+      $("refreshToken").value = tokens.refreshToken ?? "";
+      log("Authentication successful — tokens received.");
+      loadViewer();
+    } catch (e) {
+      log(`Login failed: ${e.message}`);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("load-btn").addEventListener("click", () => {
+    try {
+      loadViewer();
+    } catch (e) {
+      log(e.message);
+    }
+  });
+
+  $("send-btn").addEventListener("click", sendAuthentication);
+</script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "type": "module",
+  "name": "idp-config-lambda",
+  "version": "1.0.0",
+  "description": "Lambda function to provide IDP configuration for SI Viewer SDK",
+  "dependencies": {}
+}

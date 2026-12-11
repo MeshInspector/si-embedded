@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmileInspector Viewer — Embedding Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<div class="demo-banner">Demo of the SmileInspector viewer embedded in a web page. The viewer works with real data: approving, rejecting or editing a case changes it.</div>
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-mark">SI</div>
+        <div>
+            <div class="brand-title">SmileInspector Viewer <span id="env-badge" class="env-badge"></span></div>
+            <div class="brand-subtitle">Embedding demo</div>
+        </div>
+    </div>
+    <button id="code-btn" class="secondary-button" type="button">View code</button>
+</header>
+
+<dialog id="code-dialog" class="code-dialog">
+    <div class="code-dialog-head">
+        <div class="code-dialog-title">Integration code</div>
+        <div class="code-dialog-actions">
+            <button id="code-copy" class="open-button" type="button">Copy</button>
+            <button id="code-close" class="secondary-button" type="button">Close</button>
+        </div>
+    </div>
+    <p id="code-note" class="code-dialog-note"></p>
+    <pre><code id="code-text"></code></pre>
+</dialog>
+
+<div class="workspace">
+    <aside id="panel" class="panel">
+        <form id="stand-form" class="panel-form" autocomplete="off">
+            <div class="panel-scroll">
+                <section class="field-group">
+                    <div class="group-title">Integration</div>
+                    <div class="segmented" role="radiogroup" aria-label="Integration">
+                        <label><input type="radio" name="mode" value="sdk" checked><span>SDK</span></label>
+                        <label><input type="radio" name="mode" value="token"><span>Token in URL <span class="insecure-mark" title="Not secure: the user's token goes into the viewer URL" aria-label="Not secure">!</span></span></label>
+                    </div>
+                    <p class="hint" data-mode="sdk">Loads si-viewer-widget.js with an account key, like a client page.</p>
+                    <p class="hint" data-mode="token"><b class="insecure-text">Not secure:</b> the user's token goes into the viewer URL (<code>?token=</code>).</p>
+                </section>
+
+                <section class="field-group">
+                    <div class="group-title">Access</div>
+                    <div class="field" data-mode="sdk">
+                        <label for="account-key">Account key</label>
+                        <p class="hint">On the <a id="idp-link" href="https://portal.smileinspector.io/idp-configuration" target="_blank" rel="noopener">IdP configuration page</a> of the portal, or ask support.</p>
+                        <div class="input-with-action">
+                            <input id="account-key" type="password" spellcheck="false">
+                            <button class="reveal" type="button" data-reveal="account-key">Show</button>
+                        </div>
+                    </div>
+                    <div class="field" data-mode="token">
+                        <label for="login">Login</label>
+                        <input id="login" spellcheck="false">
+                    </div>
+                    <div class="field" data-mode="token">
+                        <label for="password">Password <span class="optional">(not saved)</span></label>
+                        <div class="input-with-action">
+                            <input id="password" type="password" autocomplete="new-password">
+                            <button class="reveal" type="button" data-reveal="password">Show</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="field-group">
+                    <div class="group-title">Case</div>
+                    <div class="field">
+                        <label for="case-code">Case ID</label>
+                        <input id="case-code" inputmode="numeric" placeholder="e.g. 1234567890">
+                    </div>
+                    <div id="viewer-field" class="field" data-mode="token">
+                        <label for="viewer-name">Viewer</label>
+                        <select id="viewer-name"></select>
+                    </div>
+                    <div class="field">
+                        <label for="revision-uid">Setup <span class="optional">(optional)</span></label>
+                        <input id="revision-uid" placeholder="Main setup if empty" spellcheck="false">
+                    </div>
+                </section>
+            </div>
+            <div class="panel-actions">
+                <button type="submit" class="open-button">Open viewer</button>
+                <button id="logout-btn" class="secondary-button" type="button">Log out</button>
+            </div>
+        </form>
+        <div id="panel-summary" class="panel-summary"></div>
+        <button id="panel-toggle" class="panel-toggle" type="button" aria-controls="panel" aria-expanded="true" title="Hide settings">‹</button>
+    </aside>
+
+    <main class="stage">
+        <div id="viewer-container">
+            <p class="intro">Fill in the settings on the left and press <b>Open viewer</b>. <b>View code</b> shows how to embed it.</p>
+        </div>
+        <section class="statusbar collapsed">
+            <div class="status-row">
+                <span id="check" class="check" hidden></span>
+                <button id="log-toggle" class="events-toggle" type="button" aria-expanded="false">
+                    Log <span id="log-count" class="events-count">0</span>
+                </button>
+                <button id="log-clear" class="events-clear" type="button">Clear</button>
+            </div>
+            <ul id="log" class="events-list"></ul>
+        </section>
+    </main>
+</div>
+
+<script src="si-viewer-widget.js"></script>
+<script>
+  // Each stand talks to its own environment; a local run uses dev (server.py serves https://smileinspector.local:4443, which dev CORS allows)
+  const ENVIRONMENTS = {
+    prod: {
+      api: "https://browser-api.meshlib.io",
+      login: "https://api.meshlib.io/v1/auth/login",
+      portal: "https://portal.smileinspector.io",
+      viewers: {
+        main: "https://embedded-viewer.smileinspector.io",
+        next: "https://embedded-viewer-next.smileinspector.io",
+      },
+    },
+    qa: {
+      api: "https://browser-api.qa.example.com",
+      login: "https://api.qa.example.com/v1/auth/login",
+      portal: "https://portal.qa.example.com",
+      viewers: { main: "https://embedded-viewer.qa.example.com" },
+    },
+    dev: {
+      api: "https://browser-api.dev.example.com",
+      login: "https://api.dev.example.com/v1/auth/login",
+      portal: "https://portal.dev.example.com",
+      viewers: { main: "https://embedded-viewer.dev.example.com" },
+    },
+  }
+  const host = location.hostname
+  const ENV_NAME = host.includes(".qa.")
+    ? "qa"
+    : host.includes(".dev.") || host.endsWith(".local") || host === "localhost" || host === "127.0.0.1"
+      ? "dev"
+      : "prod"
+  const ENV = ENVIRONMENTS[ENV_NAME]
+
+  const EVENTS = [
+    "initialized",
+    "authentication",
+    "error",
+    "setup-status-changed",
+    "edit-mode-entered",
+    "edit-mode-exited",
+    "revision-saved",
+  ]
+
+  const form = document.getElementById("stand-form")
+  const keyInput = document.getElementById("account-key")
+  const loginInput = document.getElementById("login")
+  const passwordInput = document.getElementById("password")
+  const caseInput = document.getElementById("case-code")
+  const revisionInput = document.getElementById("revision-uid")
+  const viewerSelect = document.getElementById("viewer-name")
+  const container = document.getElementById("viewer-container")
+  const check = document.getElementById("check")
+  const logList = document.getElementById("log")
+  const events = document.querySelector(".statusbar")
+  const panel = document.getElementById("panel")
+  const panelToggle = document.getElementById("panel-toggle")
+  const logCount = document.getElementById("log-count")
+
+  const envBadge = document.getElementById("env-badge")
+  envBadge.textContent = ENV_NAME
+  envBadge.classList.add(ENV_NAME)
+  document.getElementById("idp-link").href = `${ENV.portal}/idp-configuration`
+  const mode = () => form.elements.mode.value
+  const setMode = (value) => (form.elements.mode.value = value === "token" ? "token" : "sdk")
+  for (const [name, origin] of Object.entries(ENV.viewers)) {
+    viewerSelect.add(new Option(new URL(origin).hostname.split(".")[0], name))
+  }
+
+  const readStorage = (name) => {
+    try {
+      return JSON.parse(localStorage.getItem(name)) || {}
+    } catch {
+      return {}
+    }
+  }
+  const writeStorage = (name, value) => {
+    try {
+      localStorage.setItem(name, JSON.stringify(value))
+    } catch {}
+  }
+  // The account key and login are typed by the user and kept only in this browser; the password is never kept
+  const SAVED_NAME = "stand"
+
+  const log = (title, payload, kind = "") => {
+    const item = document.createElement("li")
+    item.className = `event ${kind}`
+    const head = document.createElement("div")
+    head.className = "event-title"
+    head.append(title)
+    const time = document.createElement("span")
+    time.className = "event-time"
+    time.textContent = new Date().toLocaleTimeString()
+    head.append(time)
+    item.append(head)
+    if (payload !== undefined) {
+      const body = document.createElement("div")
+      body.className = "event-payload"
+      body.textContent = typeof payload === "string" ? payload : JSON.stringify(payload, null, 2)
+      item.append(body)
+    }
+    logList.prepend(item)
+    logCount.textContent = String(logList.children.length)
+    if (kind === "fail") events.classList.add("has-fail")
+  }
+
+  const applyMode = () => {
+    for (const element of form.querySelectorAll("[data-mode]")) element.hidden = element.dataset.mode !== mode()
+    // Only prod has a second viewer (next); a single choice is not worth a field
+    if (viewerSelect.options.length < 2) document.getElementById("viewer-field").hidden = true
+  }
+
+  const setPanel = (collapsed) => {
+    panel.classList.toggle("collapsed", collapsed)
+    panelToggle.textContent = collapsed ? "›" : "‹"
+    panelToggle.title = collapsed ? "Show settings" : "Hide settings"
+    panelToggle.setAttribute("aria-expanded", String(!collapsed))
+    document.getElementById("panel-summary").textContent =
+      `${mode() === "token" ? "Token in URL" : "SDK"} · ${caseInput.value.trim() || "no case"}`
+  }
+
+  const fillSaved = () => {
+    const saved = readStorage(SAVED_NAME)
+    if (saved.mode) setMode(saved.mode)
+    keyInput.value = saved.accountKey || ""
+    loginInput.value = saved.login || ""
+    if (ENV.viewers[saved.viewer]) viewerSelect.value = saved.viewer
+  }
+
+  const updateUrl = () => {
+    const url = new URL(location.href)
+    url.search = ""
+    url.searchParams.set("mode", mode())
+    if (caseInput.value.trim()) url.searchParams.set("caseCode", caseInput.value.trim())
+    if (revisionInput.value.trim()) url.searchParams.set("revisionUid", revisionInput.value.trim())
+    if (mode() === "token" && viewerSelect.value !== "main") url.searchParams.set("viewer", viewerSelect.value)
+    history.replaceState(null, "", url)
+  }
+
+  const save = () => {
+    writeStorage(SAVED_NAME, {
+      mode: mode(),
+      accountKey: keyInput.value.trim(),
+      login: loginInput.value.trim(),
+      viewer: viewerSelect.value,
+    })
+    updateUrl()
+  }
+
+  const showViewer = (src) => {
+    check.hidden = false
+    check.textContent = `Viewer opened from ${new URL(src).origin}`
+    check.title = check.textContent
+    setPanel(true)
+  }
+
+  let widget = null
+  let observer = null
+  let frame = null
+  let run = 0
+
+  // A fresh element per run: a previous viewer that is still loading writes into a detached node
+  const resetViewer = () => {
+    run += 1
+    widget?.destroy()
+    widget = null
+    observer?.disconnect()
+    frame = null
+    check.hidden = true
+    const target = document.createElement("div")
+    target.className = "viewer-target"
+    container.replaceChildren(target)
+    return target
+  }
+
+  const openWithSdk = ({ keepUrl = false } = {}) => {
+    const accountKey = keyInput.value.trim()
+    const caseCode = caseInput.value.trim()
+    const revisionUid = revisionInput.value.trim()
+    // The login popup comes back without a case: the widget only has to finish the sign-in there
+    if (!accountKey || (!caseCode && !keepUrl)) return log("Enter an account key and a case ID", undefined, "fail")
+
+    // After a login the widget still has to read ?code=… from the URL
+    if (!keepUrl) save()
+    const target = resetViewer()
+
+    observer = new MutationObserver(() => {
+      const iframe = target.querySelector("iframe")
+      if (iframe) {
+        observer.disconnect()
+        log("Viewer URL from idpconfig", iframe.src)
+        showViewer(iframe.src)
+        return
+      }
+      const text = target.textContent.trim()
+      if (text) log("Widget", text, text === "Open" ? "" : "fail")
+    })
+    observer.observe(target, { childList: true, subtree: true })
+
+    log("Open with SDK", { apiEndpoint: ENV.api, caseCode, revisionUid: revisionUid || "main setup" })
+
+    widget = new SIViewerWidget.SIViewerWidget({
+      accountKey,
+      caseCode,
+      revisionUid: revisionUid || undefined,
+      apiEndpoint: ENV.api,
+      container: target,
+      width: "100%",
+      height: "100%",
+      // Separate storage per account, so switching accounts never reuses another account's tokens
+      tokenStorageKey: `si_viewer_tokens:${accountKey}`,
+    })
+    for (const name of EVENTS) {
+      widget.on(`si-viewer:${name}`, (payload) => {
+        if (name === "authentication") return log(`si-viewer:${name}`)
+        log(`si-viewer:${name}`, payload instanceof Error ? payload.message : payload, name === "error" ? "fail" : "")
+      })
+    }
+  }
+
+  // The flow of a client without the SDK: its backend signs in and opens the viewer with ?token=<access token>
+  const openWithToken = async () => {
+    const login = loginInput.value.trim()
+    const password = passwordInput.value
+    const caseCode = caseInput.value.trim()
+    const revisionUid = revisionInput.value.trim()
+    if (!login || !password || !caseCode) return log("Enter a login, a password and a case ID", undefined, "fail")
+
+    save()
+    const target = resetViewer()
+    const thisRun = run
+    const viewerOrigin = ENV.viewers[viewerSelect.value]
+    log("Open with token", { login: ENV.login, viewer: viewerOrigin, caseCode, revisionUid: revisionUid || "main setup" })
+
+    let tokens
+    try {
+      const response = await fetch(ENV.login, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ login, password }),
+      })
+      if (!response.ok) throw new Error(`${response.status} ${await response.text()}`)
+      tokens = await response.json()
+      if (!tokens.accessToken) throw new Error("no accessToken in the response")
+    } catch (error) {
+      return log("Login failed", error.message, "fail")
+    }
+    if (thisRun !== run) return
+    log("Logged in", `token ${tokens.accessToken.slice(0, 8)}…, expires in ${tokens.expiresIn ?? "?"} s`)
+
+    const url = new URL(viewerOrigin)
+    url.searchParams.set("caseCode", caseCode)
+    if (revisionUid) url.searchParams.set("revisionUid", revisionUid)
+    url.searchParams.set("token", tokens.accessToken)
+
+    frame = document.createElement("iframe")
+    frame.className = "viewer-frame"
+    frame.title = "SmileInspector Viewer"
+    frame.allow = "cross-origin-isolated; fullscreen"
+    frame.src = url.toString()
+    target.replaceChildren(frame)
+    log("Viewer URL", url.toString().replace(tokens.accessToken, "…"))
+    showViewer(url.toString())
+  }
+
+  // Without the SDK nobody translates the viewer messages, so they are logged as the viewer sends them
+  window.addEventListener("message", (event) => {
+    if (!frame || event.source !== frame.contentWindow || typeof event.data?.type !== "string") return
+    log(event.data.type, event.data.payload ?? undefined, event.data.type.endsWith("error") ? "fail" : "")
+  })
+
+  const open = () => (mode() === "token" ? openWithToken() : openWithSdk())
+
+  // The script is always loaded from prod; another environment is chosen with apiEndpoint (EMBEDDING.md, Step 2)
+  const WIDGET_SCRIPT = "https://viewer-demo.smileinspector.io/si-viewer-widget.js"
+  const HEADERS_NOTE = `<!-- Send these HTTP response headers with this page (not <meta>), over HTTPS:
+     Cross-Origin-Embedder-Policy: credentialless
+     Cross-Origin-Opener-Policy: same-origin -->`
+
+  const sdkSnippet = () => {
+    const options = [
+      `    accountKey: "YOUR_ACCOUNT_KEY", // Your SmileInspector account key`,
+      `    caseCode: ${JSON.stringify(caseInput.value.trim() || "1234567890")}, // Case to open`,
+    ]
+    if (revisionInput.value.trim()) options.push(`    revisionUid: ${JSON.stringify(revisionInput.value.trim())}, // Omit to open the main setup`)
+    if (ENV !== ENVIRONMENTS.prod) options.push(`    apiEndpoint: ${JSON.stringify(ENV.api)}, // Omit for production`)
+    options.push(`    container: "#viewer-container",`, `    width: "100%",`, `    height: "100%",`)
+    return `${HEADERS_NOTE}
+<div id="viewer-container" style="width: 100%; height: 800px"></div>
+
+<script src="${WIDGET_SCRIPT}"><\/script>
+<script>
+  const viewer = new SIViewerWidget.SIViewerWidget({
+${options.join("\n")}
+  })
+
+  // All handlers are optional
+  viewer.on("si-viewer:initialized", () => console.log("Viewer is ready"))
+  viewer.on("si-viewer:error", (error) => console.error(error.message))
+  viewer.on("si-viewer:setup-status-changed", (data) => console.log("Approve or reject", data))
+  viewer.on("si-viewer:edit-mode-entered", () => console.log("Edit started"))
+  viewer.on("si-viewer:revision-saved", (data) => console.log("Setup saved", data))
+  viewer.on("si-viewer:edit-mode-exited", () => console.log("Edit finished"))
+<\/script>`
+  }
+
+  const tokenSnippet = () => {
+    const viewerOrigin = ENV.viewers[viewerSelect.value]
+    const url = new URL(viewerOrigin)
+    url.searchParams.set("caseCode", caseInput.value.trim() || "1234567890")
+    if (revisionInput.value.trim()) url.searchParams.set("revisionUid", revisionInput.value.trim())
+    return `// 1. On your server — the password must never reach the browser
+const response = await fetch("${ENV.login}", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ login: process.env.SI_LOGIN, password: process.env.SI_PASSWORD }),
+})
+const { accessToken, expiresIn } = await response.json() // expiresIn is in seconds
+// Pass accessToken to the page below; after expiresIn, open the viewer again with a new one
+
+${HEADERS_NOTE}
+<!-- 2. On your page -->
+<iframe
+  src="${url}&token=ACCESS_TOKEN"
+  allow="cross-origin-isolated; fullscreen"
+  style="width: 100%; height: 800px; border: 0"></iframe>
+
+<script>
+  // Optional: the viewer reports what happens inside it
+  window.addEventListener("message", (event) => {
+    if (event.origin !== "${viewerOrigin}") return
+    console.log(event.data.type, event.data.payload) // e.g. "embedded-viewer:initialized"
+  })
+<\/script>`
+  }
+
+  const codeDialog = document.getElementById("code-dialog")
+  const codeText = document.getElementById("code-text")
+  document.getElementById("code-btn").addEventListener("click", () => {
+    const token = mode() === "token"
+    document.getElementById("code-note").textContent = token
+      ? "Not secure, kept for clients that already work this way. Your backend signs in with a SmileInspector user and opens the viewer with the access token in the URL. The token gives the viewer everything this user can see, so keep it out of logs and shared links."
+      : "The widget gets the viewer address and the sign-in from your account key. Your account key is shown in the portal (IdP configuration page) or given by support."
+    codeText.textContent = token ? tokenSnippet() : sdkSnippet()
+    codeDialog.showModal()
+  })
+  document.getElementById("code-close").addEventListener("click", () => codeDialog.close())
+  codeDialog.addEventListener("click", (event) => {
+    if (event.target === codeDialog) codeDialog.close()
+  })
+  document.getElementById("code-copy").addEventListener("click", async (event) => {
+    const button = event.currentTarget
+    try {
+      await navigator.clipboard.writeText(codeText.textContent)
+      button.textContent = "Copied"
+    } catch {
+      getSelection().selectAllChildren(codeText)
+      button.textContent = "Press Ctrl+C"
+    }
+    setTimeout(() => (button.textContent = "Copy"), 1500)
+  })
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault()
+    open()
+  })
+  for (const radio of form.elements.mode) {
+    radio.addEventListener("change", () => {
+      applyMode()
+      updateUrl()
+    })
+  }
+  for (const button of form.querySelectorAll("[data-reveal]")) {
+    button.addEventListener("click", () => {
+      const input = document.getElementById(button.dataset.reveal)
+      const show = input.type === "password"
+      input.type = show ? "text" : "password"
+      button.textContent = show ? "Hide" : "Show"
+    })
+  }
+  panelToggle.addEventListener("click", () => setPanel(!panel.classList.contains("collapsed")))
+  viewerSelect.addEventListener("change", updateUrl)
+  // The case and its setup live only in the URL, so clearing a field clears the link too
+  caseInput.addEventListener("input", updateUrl)
+  revisionInput.addEventListener("input", updateUrl)
+  document.getElementById("log-toggle").addEventListener("click", (event) => {
+    const collapsed = events.classList.toggle("collapsed")
+    event.currentTarget.setAttribute("aria-expanded", String(!collapsed))
+  })
+  document.getElementById("log-clear").addEventListener("click", () => {
+    logList.replaceChildren()
+    logCount.textContent = "0"
+    events.classList.remove("has-fail")
+  })
+  document.getElementById("logout-btn").addEventListener("click", () => {
+    if (mode() === "sdk") {
+      widget?.logout(true)
+      return log("Logged out")
+    }
+    // Nothing is kept in token mode; the token stays valid on the server until it expires
+    if (!frame) return
+    resetViewer()
+    log("Viewer closed")
+  })
+
+  const params = new URLSearchParams(location.search)
+  const returnedFromLogin = params.has("code") || params.has("error")
+  fillSaved()
+  if (params.has("mode")) setMode(params.get("mode"))
+  else if (params.has("caseCode")) setMode("sdk")
+  if (returnedFromLogin) setMode("sdk")
+  if (params.get("caseCode")) caseInput.value = params.get("caseCode")
+  if (params.get("revisionUid")) revisionInput.value = params.get("revisionUid")
+  if (ENV.viewers[params.get("viewer")]) viewerSelect.value = params.get("viewer")
+  applyMode()
+
+  // The login popup comes back here with ?code=…; the widget has to be rebuilt with the same settings to finish it
+  if (returnedFromLogin) openWithSdk({ keepUrl: true })
+  else if (mode() === "sdk" && params.get("caseCode") && keyInput.value) openWithSdk()
+</script>
+</body>
+</html>

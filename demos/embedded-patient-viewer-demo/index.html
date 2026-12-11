@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmileInspector Patient Viewer — Embedding Demo</title>
+    <!-- COOP/COEP cannot be set here: <meta http-equiv> is ignored for them. See server.py. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Same look as the doctor viewer stand (si-viewer-embed-sdk/test-server/demo.css); only index.html is deployed, so it is inline -->
+    <style>
+        :root {
+          --bg: #eef0f5;
+          --surface: #ffffff;
+          --border: #e3e7ee;
+          --text: #181a1d;
+          --muted: #6b7587;
+          --accent: #b5451b;
+          --accent-dark: #933610;
+          --accent-soft: #f6e3d8;
+          --fail-bg: #ffebee;
+          --fail-border: #ef9a9a;
+          --fail-text: #b71c1c;
+          --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        html, body { height: 100%; }
+        body {
+          font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          font-size: 14px;
+          background: var(--bg);
+          color: var(--text);
+          display: flex;
+          flex-direction: column;
+          -webkit-font-smoothing: antialiased;
+        }
+        code { font-family: var(--mono); font-size: 0.92em; }
+
+        .demo-banner {
+          padding: 7px 20px;
+          font-size: 13px;
+          text-align: center;
+          color: #7a4b00;
+          background: #fff4e5;
+          border-bottom: 1px solid #f3d9a8;
+        }
+
+        .topbar {
+          display: flex;
+          align-items: center;
+          gap: 16px;
+          padding: 8px 20px;
+          background: var(--surface);
+          border-bottom: 1px solid var(--border);
+        }
+        .brand { display: flex; align-items: center; gap: 12px; margin-right: auto; min-width: 0; }
+        .brand-mark {
+          width: 32px;
+          height: 32px;
+          flex-shrink: 0;
+          border-radius: 8px;
+          background: var(--accent);
+          color: #fff;
+          font-weight: 700;
+          font-size: 14px;
+          display: grid;
+          place-items: center;
+        }
+        .brand-title { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; }
+        .brand-subtitle { font-size: 12px; color: var(--muted); }
+        .env-badge {
+          margin-left: 6px;
+          padding: 1px 8px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 600;
+          color: var(--accent-dark);
+          background: var(--accent-soft);
+        }
+        .env-badge.prod { color: var(--fail-text); background: var(--fail-bg); }
+
+        .workspace { flex: 1; min-height: 0; display: flex; }
+
+        .panel {
+          position: relative;
+          width: 320px;
+          flex-shrink: 0;
+          display: flex;
+          flex-direction: column;
+          min-height: 0;
+          background: var(--surface);
+          border-right: 1px solid var(--border);
+        }
+        .panel-form { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+        .panel-scroll {
+          flex: 1;
+          min-height: 0;
+          overflow-y: auto;
+          padding: 12px 20px;
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        .field-group { display: flex; flex-direction: column; gap: 8px; }
+        .group-title { font-size: 12px; font-weight: 600; color: var(--muted); }
+        .field { display: flex; flex-direction: column; gap: 4px; }
+        .field > label { font-size: 13px; font-weight: 500; }
+        .optional { font-weight: 400; color: var(--muted); }
+        .hint { font-size: 12px; line-height: 1.45; color: var(--muted); }
+        .panel input,
+        .panel select {
+          width: 100%;
+          min-width: 0;
+          font: inherit;
+          font-size: 14px;
+          color: var(--text);
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 6px;
+          padding: 7px 10px;
+        }
+        .panel input:focus-visible,
+        .panel select:focus-visible { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+        .input-with-action { display: flex; gap: 6px; }
+        .reveal {
+          font: inherit;
+          font-size: 12px;
+          color: var(--muted);
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 6px;
+          padding: 0 10px;
+          cursor: pointer;
+        }
+        .reveal:hover { color: var(--accent); border-color: var(--accent); }
+
+        .segmented { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 3px; background: var(--bg); border-radius: 8px; }
+        .segmented label { position: relative; }
+        .segmented input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+        .segmented label > span {
+          display: block;
+          padding: 6px 8px;
+          border-radius: 6px;
+          text-align: center;
+          font-size: 13px;
+          font-weight: 500;
+          color: var(--muted);
+          transition: background-color 0.15s, color 0.15s;
+        }
+        .segmented input:checked + span { color: var(--text); background: var(--surface); box-shadow: 0 1px 2px rgba(24, 26, 29, 0.12); }
+        .segmented input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+
+        .panel-actions { display: flex; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--border); }
+        .panel-actions .open-button { flex: 1; }
+
+        .panel-toggle {
+          position: absolute;
+          top: 14px;
+          right: -14px;
+          z-index: 2;
+          width: 28px;
+          height: 28px;
+          border-radius: 50%;
+          font: inherit;
+          font-size: 15px;
+          line-height: 1;
+          color: var(--muted);
+          background: var(--surface);
+          border: 1px solid var(--border);
+          box-shadow: 0 1px 3px rgba(24, 26, 29, 0.1);
+          cursor: pointer;
+        }
+        .panel-toggle:hover { color: var(--accent); border-color: var(--accent); }
+        .panel-summary { display: none; }
+        .panel.collapsed { width: 44px; }
+        .panel.collapsed .panel-form { display: none; }
+        .panel.collapsed .panel-summary {
+          display: block;
+          padding: 56px 0 16px;
+          align-self: center;
+          writing-mode: vertical-rl;
+          font-size: 12px;
+          color: var(--muted);
+          white-space: nowrap;
+        }
+
+        .open-button {
+          font: inherit;
+          font-size: 14px;
+          font-weight: 600;
+          color: #fff;
+          background: var(--accent);
+          border: 1px solid var(--accent);
+          border-radius: 8px;
+          padding: 9px 16px;
+          cursor: pointer;
+        }
+        .open-button:hover { background: var(--accent-dark); }
+        .secondary-button {
+          font: inherit;
+          font-size: 14px;
+          font-weight: 500;
+          color: var(--text);
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 8px;
+          padding: 8px 14px;
+          cursor: pointer;
+          transition: border-color 0.15s, color 0.15s;
+        }
+        .secondary-button:hover { border-color: var(--accent); color: var(--accent); }
+
+        .stage { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 16px 24px; }
+        .notice {
+          padding: 10px 14px;
+          border-radius: 10px;
+          font-size: 13px;
+          color: var(--fail-text);
+          background: var(--fail-bg);
+          border: 1px solid var(--fail-border);
+        }
+        #viewer-container {
+          flex: 1;
+          min-height: 0;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          color: var(--muted);
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 12px;
+          box-shadow: 0 8px 24px rgba(26, 34, 51, 0.06);
+        }
+        .viewer-target { flex: 1; align-self: stretch; display: flex; }
+        .viewer-frame { flex: 1; align-self: stretch; border: 0; }
+        .intro { max-width: 420px; padding: 24px; text-align: center; line-height: 1.55; }
+
+        .statusbar {
+          flex-shrink: 0;
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 10px;
+        }
+        .status-row { display: flex; align-items: center; gap: 12px; padding: 8px 12px; font-size: 13px; }
+        .check { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .events-toggle {
+          margin-left: auto;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          font: inherit;
+          font-weight: 600;
+          color: var(--text);
+          background: none;
+          border: none;
+          cursor: pointer;
+        }
+        .events-toggle:hover { color: var(--accent); }
+        .events-toggle::after { content: "▴"; color: var(--muted); }
+        .statusbar.collapsed .events-toggle::after { content: "▾"; }
+        .events-count {
+          font-size: 11px;
+          color: var(--muted);
+          background: var(--bg);
+          border: 1px solid var(--border);
+          border-radius: 999px;
+          padding: 1px 7px;
+        }
+        .statusbar.has-fail .events-count { color: var(--fail-text); background: var(--fail-bg); border-color: var(--fail-border); }
+        .events-clear { font: inherit; font-size: 12px; color: var(--muted); background: none; border: none; cursor: pointer; }
+        .events-clear:hover { color: var(--accent); }
+        .events-list {
+          list-style: none;
+          max-height: min(260px, 35vh);
+          overflow-y: auto;
+          padding: 6px 8px;
+          border-top: 1px solid var(--border);
+        }
+        .statusbar.collapsed .events-list,
+        .statusbar.collapsed .events-clear { display: none; }
+        .event { padding: 8px 10px; border-radius: 8px; font-size: 13px; animation: event-in 0.6s ease-out; }
+        .event + .event { border-top: 1px solid var(--border); border-radius: 0; }
+        .event-title { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+        .event.fail .event-title { color: var(--fail-text); }
+        .event-time { color: var(--muted); font-weight: 400; font-size: 12px; white-space: nowrap; }
+        .event-payload {
+          margin-top: 6px;
+          font-family: var(--mono);
+          font-size: 11px;
+          color: var(--muted);
+          white-space: pre-wrap;
+          word-break: break-all;
+        }
+        @keyframes event-in { from { background: var(--accent-soft); } to { background: transparent; } }
+
+        .code-dialog {
+          width: min(880px, calc(100vw - 32px));
+          margin: auto;
+          padding: 0;
+          color: var(--text);
+          background: var(--surface);
+          border: 1px solid var(--border);
+          border-radius: 14px;
+          box-shadow: 0 24px 64px rgba(24, 26, 29, 0.25);
+        }
+        .code-dialog::backdrop { background: rgba(24, 26, 29, 0.45); }
+        .code-dialog-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 16px 20px;
+          border-bottom: 1px solid var(--border);
+        }
+        .code-dialog-title { font-size: 16px; font-weight: 600; }
+        .code-dialog-actions { display: flex; gap: 8px; }
+        .code-dialog-note { padding: 14px 20px 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+        .code-dialog pre {
+          margin: 14px 20px 20px;
+          padding: 16px;
+          max-height: 60vh;
+          overflow: auto;
+          background: #181a1d;
+          color: #e7eaf0;
+          border-radius: 10px;
+          font: 12.5px/1.55 var(--mono);
+          white-space: pre;
+        }
+
+        @media (max-width: 900px) {
+          body { height: auto; min-height: 100%; }
+          .workspace { flex-direction: column; }
+          .panel { width: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+          .panel-scroll { overflow: visible; }
+          .panel-toggle { top: 10px; right: 12px; }
+          .panel.collapsed { width: auto; min-height: 48px; }
+          .panel.collapsed .panel-summary { writing-mode: horizontal-tb; align-self: flex-start; padding: 15px 20px; }
+          .stage { padding: 12px; min-height: 75vh; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .event { animation: none; }
+          .segmented label > span { transition: none; }
+        }
+        .hint code { white-space: nowrap; }
+        .hint a { color: var(--accent); }
+        .insecure-mark {
+          display: inline-grid;
+          place-items: center;
+          width: 15px;
+          height: 15px;
+          margin-left: 4px;
+          border-radius: 50%;
+          font-size: 11px;
+          font-weight: 700;
+          line-height: 1;
+          vertical-align: 1px;
+          color: #fff;
+          background: var(--fail-text);
+          cursor: help;
+        }
+        .insecure-text { color: var(--fail-text); font-weight: 600; }
+    </style>
+</head>
+<body>
+<div class="demo-banner">Demo of the SmileInspector patient viewer embedded in a web page. The viewer works with real data.</div>
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-mark">SI</div>
+        <div>
+            <div class="brand-title">SmileInspector Patient Viewer <span id="env-badge" class="env-badge"></span></div>
+            <div class="brand-subtitle">Embedding demo</div>
+        </div>
+    </div>
+    <button id="code-btn" class="secondary-button" type="button">View code</button>
+</header>
+
+<dialog id="code-dialog" class="code-dialog">
+    <div class="code-dialog-head">
+        <div class="code-dialog-title">Integration code</div>
+        <div class="code-dialog-actions">
+            <button id="code-copy" class="open-button" type="button">Copy</button>
+            <button id="code-close" class="secondary-button" type="button">Close</button>
+        </div>
+    </div>
+    <p class="code-dialog-note">The viewer goes into a plain iframe: no SDK and no events. The link token is a credential, so your backend should get it for the signed-in patient (<code>GET /v1/viewer/cases/{caseCode}/links</code>) instead of putting it in the page code.</p>
+    <pre><code id="code-text"></code></pre>
+</dialog>
+
+<div class="workspace">
+    <aside id="panel" class="panel">
+        <form id="stand-form" class="panel-form" autocomplete="off">
+            <div class="panel-scroll">
+                <section class="field-group">
+                    <div class="group-title">Patient link</div>
+                    <p class="hint">Create a patient link for a setup in SmileInspector and copy <code>caseCode</code> and <code>ref</code> from it.</p>
+                    <div class="field">
+                        <label for="caseCode">Case ID</label>
+                        <input id="caseCode" inputmode="numeric" placeholder="e.g. 1234567890" spellcheck="false">
+                    </div>
+                    <div class="field">
+                        <label for="ref">Link token (ref)</label>
+                        <p class="hint">Anyone with the token can open the case. Keep it inside the team.</p>
+                        <input id="ref" placeholder="e.g. pt-xxxxxxxx" spellcheck="false">
+                    </div>
+                    <div id="viewerLabel" class="field">
+                        <label for="viewerName">Viewer</label>
+                        <select id="viewerName"></select>
+                    </div>
+                </section>
+            </div>
+            <div class="panel-actions">
+                <button type="submit" class="open-button">Open viewer</button>
+            </div>
+        </form>
+        <div id="panel-summary" class="panel-summary"></div>
+        <button id="panel-toggle" class="panel-toggle" type="button" aria-controls="panel" aria-expanded="true" title="Hide settings">‹</button>
+    </aside>
+
+    <main class="stage">
+        <div class="notice" id="banner" hidden></div>
+        <div id="viewer-container">
+            <p id="placeholder" class="intro">Fill in the patient link on the left and press <b>Open viewer</b>. <b>View code</b> shows how to embed it.</p>
+            <!-- Why each attribute is here, and why no `sandbox`: README > Step 3. -->
+            <iframe id="viewer" class="viewer-frame" hidden
+                    title="SmileInspector Patient Viewer"
+                    allow="cross-origin-isolated; fullscreen"
+                    referrerpolicy="strict-origin-when-cross-origin"></iframe>
+        </div>
+        <section class="statusbar collapsed">
+            <div class="status-row">
+                <button id="log-toggle" class="events-toggle" type="button" aria-expanded="false">
+                    Log <span id="log-count" class="events-count">0</span>
+                </button>
+                <button id="log-clear" class="events-clear" type="button">Clear</button>
+            </div>
+            <ul id="log" class="events-list"></ul>
+        </section>
+    </main>
+</div>
+
+<script>
+  const VIEWER_ORIGIN = "https://patient.dev.example.com"
+  const VIEWER_ORIGINS = { main: VIEWER_ORIGIN }
+  // next runs on the prod backend, so prod link tokens open there too
+  if (VIEWER_ORIGIN === "https://patient.smileinspector.io") {
+    VIEWER_ORIGINS.next = "https://patient-next.smileinspector.io"
+  }
+
+  const ENV_NAME = VIEWER_ORIGIN.includes(".dev.") ? "dev" : VIEWER_ORIGIN.includes(".qa.") ? "qa" : "prod"
+  const envBadge = document.getElementById("env-badge")
+  envBadge.textContent = ENV_NAME
+  envBadge.classList.add(ENV_NAME)
+
+  const iframe = document.getElementById("viewer")
+  const caseInput = document.getElementById("caseCode")
+  const refInput = document.getElementById("ref")
+  const viewerSelect = document.getElementById("viewerName")
+  const banner = document.getElementById("banner")
+  const logList = document.getElementById("log")
+  const events = document.querySelector(".statusbar")
+  const panel = document.getElementById("panel")
+  const panelToggle = document.getElementById("panel-toggle")
+  const logCount = document.getElementById("log-count")
+
+  const log = (title, payload, fail) => {
+    const item = document.createElement("li")
+    item.className = fail ? "event fail" : "event"
+    const head = document.createElement("div")
+    head.className = "event-title"
+    head.append(title)
+    const time = document.createElement("span")
+    time.className = "event-time"
+    time.textContent = new Date().toLocaleTimeString()
+    head.append(time)
+    item.append(head)
+    if (payload) {
+      const body = document.createElement("div")
+      body.className = "event-payload"
+      body.textContent = payload
+      item.append(body)
+    }
+    logList.prepend(item)
+    logCount.textContent = String(logList.children.length)
+    if (fail) events.classList.add("has-fail")
+  }
+
+  for (const [name, origin] of Object.entries(VIEWER_ORIGINS)) {
+    viewerSelect.add(new Option(new URL(origin).hostname.split(".")[0], name))
+  }
+  document.getElementById("viewerLabel").hidden = viewerSelect.options.length < 2
+
+  const params = new URLSearchParams(location.search)
+  if (params.get("caseCode")) caseInput.value = params.get("caseCode")
+  if (params.get("ref")) refInput.value = params.get("ref")
+  if (VIEWER_ORIGINS[params.get("viewer")]) viewerSelect.value = params.get("viewer")
+
+  if (!window.crossOriginIsolated) {
+    banner.hidden = false
+    banner.textContent =
+      "This page is NOT cross-origin isolated — the viewer will fail to start. Serve it over " +
+      "https (or http://localhost) with Cross-Origin-Embedder-Policy: credentialless and " +
+      "Cross-Origin-Opener-Policy: same-origin. See server.py."
+  }
+  log(`crossOriginIsolated: ${window.crossOriginIsolated}`, "", !window.crossOriginIsolated)
+
+  const setPanel = (collapsed) => {
+    panel.classList.toggle("collapsed", collapsed)
+    panelToggle.textContent = collapsed ? "›" : "‹"
+    panelToggle.title = collapsed ? "Show settings" : "Hide settings"
+    panelToggle.setAttribute("aria-expanded", String(!collapsed))
+    document.getElementById("panel-summary").textContent = `${viewerSelect.value === "next" ? "next · " : ""}${caseInput.value.trim()}`
+  }
+
+  // Mirror into our own URL so the demo link is shareable; replaceState keeps history clean.
+  const saveToUrl = (values) => {
+    const shareUrl = new URL(location.href)
+    for (const [name, value] of Object.entries(values)) {
+      if (value) shareUrl.searchParams.set(name, value)
+      else shareUrl.searchParams.delete(name)
+    }
+    history.replaceState(null, "", shareUrl)
+  }
+
+  const apply = () => {
+    const caseCode = caseInput.value.trim()
+    const ref = refInput.value.trim()
+    // With either one missing the viewer shows nothing at all.
+    if (!caseCode || !ref) return log("Enter both a case ID and a link token", "", true)
+    const viewerOrigin = VIEWER_ORIGINS[viewerSelect.value]
+    // Optional third parameter: &revisionUid=<uuid> pins one setup instead of the main one.
+    const url = `${viewerOrigin}/?caseCode=${encodeURIComponent(caseCode)}&ref=${encodeURIComponent(ref)}`
+    saveToUrl({ caseCode, ref })
+
+    if (iframe.src === url) return
+    document.getElementById("placeholder").hidden = true
+    iframe.hidden = false
+    iframe.src = url
+    log("Open", `${viewerOrigin}/?caseCode=${caseCode}&ref=…`)
+    setPanel(true)
+  }
+
+  document.getElementById("stand-form").addEventListener("submit", (event) => {
+    event.preventDefault()
+    apply()
+  })
+  viewerSelect.addEventListener("change", () => {
+    saveToUrl({ viewer: viewerSelect.value === "main" ? "" : viewerSelect.value })
+    if (caseInput.value.trim() && refInput.value.trim()) apply()
+  })
+  document.getElementById("log-toggle").addEventListener("click", (event) => {
+    const collapsed = events.classList.toggle("collapsed")
+    event.currentTarget.setAttribute("aria-expanded", String(!collapsed))
+  })
+  document.getElementById("log-clear").addEventListener("click", () => {
+    logList.replaceChildren()
+    logCount.textContent = "0"
+    events.classList.remove("has-fail")
+  })
+  const snippet = () => {
+    const url = new URL(VIEWER_ORIGINS[viewerSelect.value])
+    url.searchParams.set("caseCode", caseInput.value.trim() || "1234567890")
+    return `<!-- Send these HTTP response headers with this page (not <meta>), over HTTPS:
+     Cross-Origin-Embedder-Policy: credentialless
+     Cross-Origin-Opener-Policy: same-origin -->
+<iframe
+  title="SmileInspector Patient Viewer"
+  src="${url}&ref=PATIENT_LINK_TOKEN"
+  allow="cross-origin-isolated; fullscreen"
+  referrerpolicy="strict-origin-when-cross-origin"
+  style="width: 100%; height: 800px; border: 0"></iframe>`
+  }
+
+  const codeDialog = document.getElementById("code-dialog")
+  const codeText = document.getElementById("code-text")
+  document.getElementById("code-btn").addEventListener("click", () => {
+    codeText.textContent = snippet()
+    codeDialog.showModal()
+  })
+  document.getElementById("code-close").addEventListener("click", () => codeDialog.close())
+  codeDialog.addEventListener("click", (event) => {
+    if (event.target === codeDialog) codeDialog.close()
+  })
+  document.getElementById("code-copy").addEventListener("click", async (event) => {
+    const button = event.currentTarget
+    try {
+      await navigator.clipboard.writeText(codeText.textContent)
+      button.textContent = "Copied"
+    } catch {
+      getSelection().selectAllChildren(codeText)
+      button.textContent = "Press Ctrl+C"
+    }
+    setTimeout(() => (button.textContent = "Copy"), 1500)
+  })
+
+  panelToggle.addEventListener("click", () => setPanel(!panel.classList.contains("collapsed")))
+  iframe.addEventListener("load", () => { if (iframe.src) log("Frame loaded") })
+
+  if (caseInput.value && refInput.value) apply()
+</script>
+</body>
+</html>
