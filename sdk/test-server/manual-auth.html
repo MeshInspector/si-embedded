@@ -180,6 +180,7 @@
     </div>
 </div>
 
+<script src="config.js"></script>
 <script>
   // Mirrors the SDK constants (src/constants.ts)
   const SI_IFRAME_EVENT_PREFIX = "embedded-viewer:";
@@ -188,12 +189,11 @@
   // Cognito user pools live in us-east-1 (see get-tokens.sh)
   const REGION = "us-east-1";
 
-  // Per-environment config: viewer URL + Cognito user-pool web client id
-  const ENV_CONFIG = {
-    dev:  { viewerUrl: "https://embedded-viewer.dev.example.com/", clientId: "YOUR_DEV_CLIENT_ID" },
-    qa:   { viewerUrl: "https://embedded-viewer.qa.example.com/",  clientId: "YOUR_QA_CLIENT_ID" },
-    prod: { viewerUrl: "https://embedded-viewer.smileinspector.io/",     clientId: "YOUR_PROD_CLIENT_ID" },
-  };
+  // Per-environment viewer URL + Cognito user-pool web client id, from config.js
+  const ENV_CONFIG = {};
+  for (const [name, env] of Object.entries(window.SI_TEST_ENVIRONMENTS)) {
+    ENV_CONFIG[name] = { viewerUrl: `${env.viewers.main}/`, clientId: env.clientId };
+  }
 
   const $ = (id) => document.getElementById(id);
   const logEl = $("log");

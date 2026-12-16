@@ -113,32 +113,11 @@
     </main>
 </div>
 
+<script src="config.js"></script>
 <script src="si-viewer-widget.js"></script>
 <script>
   // Each stand talks to its own environment; a local run uses dev (server.py serves https://smileinspector.local:4443, which dev CORS allows)
-  const ENVIRONMENTS = {
-    prod: {
-      api: "https://browser-api.meshlib.io",
-      login: "https://api.meshlib.io/v1/auth/login",
-      portal: "https://portal.smileinspector.io",
-      viewers: {
-        main: "https://embedded-viewer.smileinspector.io",
-        next: "https://embedded-viewer-next.smileinspector.io",
-      },
-    },
-    qa: {
-      api: "https://browser-api.qa.example.com",
-      login: "https://api.qa.example.com/v1/auth/login",
-      portal: "https://portal.qa.example.com",
-      viewers: { main: "https://embedded-viewer.qa.example.com" },
-    },
-    dev: {
-      api: "https://browser-api.dev.example.com",
-      login: "https://api.dev.example.com/v1/auth/login",
-      portal: "https://portal.dev.example.com",
-      viewers: { main: "https://embedded-viewer.dev.example.com" },
-    },
-  }
+  const ENVIRONMENTS = window.SI_TEST_ENVIRONMENTS
   const host = location.hostname
   const ENV_NAME = host.includes(".qa.")
     ? "qa"
