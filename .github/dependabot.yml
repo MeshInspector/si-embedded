@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/sdk"
+      - "/sdk/idp-config-lambda/lambda"
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns:
+          - "*"
