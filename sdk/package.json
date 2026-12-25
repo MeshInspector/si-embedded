@@ -41,7 +41,7 @@
     "@vitejs/plugin-react": "5.1.2",
     "dotenv": "17.2.3",
     "esbuild": "0.27.0",
-    "terser": "5.44.1",
+    "terser": "5.51.4",
     "typescript": "5.9.3",
     "vite": "7.3.5",
     "vite-plugin-dts": "4.5.4"
